@@ -152,11 +152,7 @@
                     {{ __("Source") }}
                   </div>
                   <div>
-                    {{
-                      ticket.doc?.via_customer_portal
-                        ? __("Portal")
-                        : __("Mail")
-                    }}
+                    {{ __(ticket.doc?.source || "Email") }}
                   </div>
                 </div>
                 <!-- Ticket Fields -->
@@ -185,13 +181,8 @@
             </TabPanel>
           </Tabs>
           <CommunicationArea
-            class="bg-surface-base"
             ref="communicationAreaRef"
-            v-model="ticket.doc"
             :ticketId="ticket.doc?.name"
-            :to-emails="[ticket.doc.raised_by]"
-            :cc-emails="[]"
-            :bcc-emails="[]"
             :key="ticket.doc?.name"
             @update="
               () => {
@@ -260,7 +251,6 @@ import {
   TabPanel,
   Tabs,
   TabTrigger,
-  toast,
 } from "frappe-ui";
 import {
   computed,
@@ -287,16 +277,14 @@ import {
 import TicketCallActions from "@/components/ticket/TicketCallActions.vue";
 import TicketTimeline from "@/components/ticket-agent/timeline/TicketTimeline.vue";
 
-import CustomActions from "@/components/CustomActions.vue";
+// Lives in studio/ so Studio pages can use it as a block too.
+import CustomActions from "../../../../studio/helpdesk/components/header/CustomActions.vue";
 import AssignTo from "@/components/ticket-agent/AssignTo.vue";
 import SetContactPhoneModal from "@/components/ticket/SetContactPhoneModal.vue";
 import TicketSLA from "@/components/ticket-agent/TicketSLA.vue";
 import TicketAgentFields from "@/components/ticket/TicketAgentFields.vue";
-import {
-  createToast,
-  parseField,
-  setupCustomizations,
-} from "@/composables/formCustomisation";
+import { parseField } from "@/composables/fieldDependsOn";
+import { setupCustomizations } from "@helpdesk/shared/formScripts";
 import { useScreenSize } from "@/composables/screen";
 import { useActiveTabManager } from "@/composables/useActiveTabManager";
 import {
@@ -369,14 +357,12 @@ const customizationCtx = computed(() => ({
   doc: ticket.value?.doc,
   call,
   router,
-  toast,
   $dialog,
   updateField,
-  createToast,
 }));
 
 watchEffect(async () => {
-  if (customizations.data) {
+  if (customizations.data && ticket.value.doc) {
     await setupCustomizations(customizations.data, customizationCtx.value);
     customActions.value = [...(customizations.data?._customActions || [])];
   }
@@ -438,7 +424,8 @@ const ticketFields = computed(() => {
         fieldtype: fieldMeta?.fieldtype,
         options: fieldMeta?.options || "",
         placeholder:
-          f.placeholder || `Enter ${fieldMeta?.label || f.fieldname}`,
+          f.placeholder ||
+          __("Enter {0}", [__(fieldMeta?.label || f.fieldname)]),
         readonly: Boolean(fieldMeta.read_only),
         disabled: Boolean(fieldMeta.read_only),
         url_method: f.url_method || "",

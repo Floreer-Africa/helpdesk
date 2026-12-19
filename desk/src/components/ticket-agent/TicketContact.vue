@@ -29,9 +29,7 @@
           #{{ ticket.doc.name }}
         </p>
         <div class="flex items-center">
-          <span>{{
-            ticket.doc.via_customer_portal ? __("via Portal") : __("via Email")
-          }}</span>
+          <span>{{ __("via {0}", [__(ticket.doc.source || "Email")]) }}</span>
         </div>
       </div>
     </div>
@@ -51,11 +49,12 @@
 </template>
 
 <script setup lang="ts">
-import { useShortcut } from "@/composables/shortcuts";
+import { useShortcut } from "@helpdesk/shared/shortcuts";
 import { useTelephonyStore } from "@/stores/telephony";
 import { useUserStore } from "@/stores/user";
 import { TicketContactSymbol, TicketSymbol } from "@/types";
-import { copyToClipboard, openContact } from "@/utils";
+import { openContact } from "@/utils";
+import { copyToClipboard } from "@helpdesk/shared/utils";
 import { Avatar, Button, Tooltip } from "frappe-ui";
 import { storeToRefs } from "pinia";
 import { computed, inject, ref } from "vue";
