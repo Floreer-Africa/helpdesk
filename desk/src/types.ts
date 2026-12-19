@@ -207,7 +207,7 @@ export interface Ticket {
   status: string;
   subject: string;
   ticket_type: string;
-  via_customer_portal: string;
+  source: string;
   agreement_status: string;
   creation: string;
   feedback_rating?: number;
@@ -293,38 +293,6 @@ export type UserInfo = {
   name: string;
 };
 
-export interface RenderField {
-  label: string;
-  name: string;
-  type: string;
-  placeholder?: string;
-  description?: string;
-}
-
-export interface EmailService {
-  name: string;
-  icon: string;
-  info: string;
-  link: string;
-  custom: boolean;
-}
-
-export type EmailStep = "email-list" | "email-add" | "email-edit";
-
-export interface EmailAccount {
-  email_account_name: string;
-  email_id: string;
-  service: string;
-  api_key?: string;
-  api_secret?: string;
-  password?: string;
-  frappe_mail_site?: string;
-  enable_outgoing?: boolean;
-  enable_incoming?: boolean;
-  default_outgoing?: boolean;
-  default_incoming?: boolean;
-}
-
 export type TicketTab =
   | "activity"
   | "email"
@@ -348,21 +316,23 @@ export interface RootCategory {
 export interface Article {
   name: string;
   title: string;
+  title_slug: string;
   category_name: string;
-  category_id: string;
+  parent_category_name?: string | null;
+  category: string;
   published_on: string;
   author: Author;
   subtitle: string;
   article_image: string | null;
   _user_tags: string | null;
   status: string;
+  visibility: string;
   creation: string;
   content: string;
   modified: string;
-  feedback: FeedbackAction;
+  weight: number;
+  pinned: 0 | 1;
 }
-
-export type FeedbackAction = 0 | 1 | 2; // 0: neutral, 1: like, 2: dislike
 
 export interface Author {
   name: string;
@@ -412,7 +382,6 @@ export interface Breadcrumb {
     params?: Record<string, string>;
   };
 }
-
 
 export interface FieldCriteriaState {
   selectedParentField: string;
@@ -565,7 +534,6 @@ export interface HDSettings {
   isFeedbackMandatory: boolean;
   allowAnyoneToCreateTickets: boolean;
   defaultTicketType: string;
-  preferKnowledgeBase: boolean;
   skipEmailWorkflow: boolean;
   disableSavedRepliesGlobalScope: boolean;
   enableOutsideHoursBanner: boolean;
@@ -628,6 +596,14 @@ export interface RenderedSavedReply {
   title: string;
   message: string;
   actions: SavedReplyAction[];
+}
+
+/** What the timeline hands the composer when an agent replies from the feed. */
+export interface ReplyPayload {
+  content: string;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
 }
 
 export type APIOptions = DropdownOption[] | string[] | [];
@@ -701,7 +677,13 @@ declare global {
     agent: string | null;
     default_country: string;
     apps: string[];
-    telemetry: { enabled: boolean };
+    cloud_settings?: { enabled: boolean };
+    customer_home_page: string;
+    site_name: string;
+    setup_complete: boolean;
+    setup_pending: boolean;
+    needs_password_setup: boolean;
+    hd_config?: Record<string, any>;
   }
 }
 

@@ -3,60 +3,68 @@
   <div
     :class="[
       'flex items-center justify-between gap-2 px-5 pb-4 pt-4',
-      groupBy || list.loading || list?.data?.data?.length > 0
+      groupBy || isLoadingRows || list?.data?.data?.length > 0
         ? 'relative'
         : 'absolute inset-x-0',
     ]"
-    v-if="showViewControls"
+    v-if="!options.hideViewControls"
   >
-    <QuickFilters v-if="!isMobileView" />
-    <div v-if="!isMobileView" class="-ms-2 h-5 border-s"></div>
-    <div
-      class="flex items-start gap-2 justify-end h-full py-1 ps-0.5"
-      v-if="!isMobileView"
-    >
-      <Button
-        :label="__('Save Changes')"
-        v-if="isViewUpdated && canSaveView"
-        @click="handleViewUpdate"
-      />
-      <Reload @click="handleReload" :loading="list.loading" />
-      <Filter />
-      <!-- a grouped list sorts and sizes from its own column headers -->
-      <SortBy v-if="!groupBy" :hide-label="isMobileView" />
-      <GroupBy
-        v-if="options.groupBy"
-        :modelValue="groupBy"
-        :doctype="options.doctype"
-        :exclude="options.groupByExclude"
-        @update:modelValue="updateGroupBy"
-      />
-      <Dropdown v-if="groupBy" :options="exportGroupOptions">
-        <Button :label="__('Export')" icon-left="lucide-download" />
-      </Dropdown>
-      <ColumnSettings
-        :hide-label="isMobileView"
-        v-if="!options.hideColumnSetting && !groupBy"
-      />
-    </div>
-    <div v-else class="flex justify-between items-center w-full">
-      <Filter />
-      <div class="flex items-center gap-2">
+    <ViewControlsSkeleton
+      v-if="!viewControlsReady"
+      :is-mobile-view="isMobileView"
+      :group-by="Boolean(options.groupBy)"
+      :column-setting="!options.hideColumnSetting"
+    />
+    <template v-else>
+      <QuickFilters v-if="!isMobileView" />
+      <div v-if="!isMobileView" class="-ms-2 h-5 border-s"></div>
+      <div
+        class="flex items-start gap-2 justify-end h-full py-1 ps-0.5"
+        v-if="!isMobileView"
+      >
+        <Button
+          :label="__('Save Changes')"
+          v-if="isViewUpdated && canSaveView"
+          @click="handleViewUpdate"
+        />
         <Reload @click="handleReload" :loading="list.loading" />
+        <Filter />
+        <!-- a grouped list sorts and sizes from its own column headers -->
         <SortBy v-if="!groupBy" :hide-label="isMobileView" />
         <GroupBy
           v-if="options.groupBy"
           :modelValue="groupBy"
           :doctype="options.doctype"
           :exclude="options.groupByExclude"
-          hideLabel
           @update:modelValue="updateGroupBy"
         />
         <Dropdown v-if="groupBy" :options="exportGroupOptions">
-          <Button :tooltip="__('Export')" icon="lucide-download" />
+          <Button :label="__('Export')" icon-left="lucide-download" />
         </Dropdown>
+        <ColumnSettings
+          :hide-label="isMobileView"
+          v-if="!options.hideColumnSetting && !groupBy"
+        />
       </div>
-    </div>
+      <div v-else class="flex justify-between items-center w-full">
+        <Filter />
+        <div class="flex items-center gap-2">
+          <Reload @click="handleReload" :loading="list.loading" />
+          <SortBy v-if="!groupBy" :hide-label="isMobileView" />
+          <GroupBy
+            v-if="options.groupBy"
+            :modelValue="groupBy"
+            :doctype="options.doctype"
+            :exclude="options.groupByExclude"
+            hideLabel
+            @update:modelValue="updateGroupBy"
+          />
+          <Dropdown v-if="groupBy" :options="exportGroupOptions">
+            <Button :tooltip="__('Export')" icon="lucide-download" />
+          </Dropdown>
+        </div>
+      </div>
+    </template>
   </div>
 
   <!-- Group By summary: one row per group instead of the records -->
@@ -136,20 +144,15 @@
       </ListFooter>
     </div>
   </template>
-  <!-- Loading State: header and placeholder rows, like the grouped table -->
-  <div
-    v-else-if="list.loading && !list.data?.data?.length"
-    class="flex-1 overflow-hidden"
-  >
-    <div class="mb-2 h-[34px] rounded-4 bg-surface-gray-2 sm:mx-5 mx-3" />
-    <div
-      v-for="i in 8"
-      :key="i"
-      class="flex h-10 items-center gap-4 border-b px-2 sm:mx-5 mx-3"
-    >
-      <Skeleton v-for="j in 4" :key="j" class="h-3 flex-1 rounded-1" />
-    </div>
-  </div>
+  <!-- Loading State -->
+  <ListViewSkeleton
+    v-else-if="isLoadingRows"
+    :columns="columns"
+    :row-count="Math.min(defaultParams.page_length_count, 20)"
+    :selectable="options.selectable"
+    :footer="false"
+    aria-busy="true"
+  />
   <!-- List View -->
   <ListView
     v-else-if="list.data?.data.length > 0"
@@ -181,6 +184,7 @@
       :rows="rows"
       v-slot="{ idx, column, item, row }"
       :group-by-actions="options.groupByActions"
+      :reveal-group="options.revealGroup"
       @scrollend="handleListScroll"
       class="list-rows"
     >
@@ -243,7 +247,7 @@
   </div>
   <!-- Empty State -->
   <EmptyState
-    v-else-if="!groupBy && !list.loading"
+    v-else-if="!groupBy && !isLoadingRows"
     :title="emptyState.title"
     :icon="emptyState.icon"
     :description="emptyState.description"
@@ -268,8 +272,10 @@ import {
   QuickFilters,
   Reload,
   SortBy,
+  ViewControlsSkeleton,
 } from "@/components/view-controls";
-import { Filter, normalizeFilters } from "@/components/view-controls/filter";
+import { Filter, normalizeFilters } from "@helpdesk/shared/filter";
+import ListViewSkeleton from "@helpdesk/shared/ListViewSkeleton.vue";
 import { useScreenSize } from "@/composables/screen";
 import {
   currentView as headerView,
@@ -291,7 +297,6 @@ import {
   Dropdown,
   frappeRequest,
   Rating,
-  Skeleton,
   TabButtons,
   toast,
   Tooltip,
@@ -327,6 +332,8 @@ interface P {
     doctype: string;
     defaultFilters?: Record<string, any>;
     columnConfig?: Record<string, any>;
+    // what a Link quick filter shows for its value, by fieldname
+    quickFilterTitles?: Record<string, (value: string) => string | undefined>;
     emptyState?: {
       // type of a h componnt
       icon?: string | VNode;
@@ -338,10 +345,10 @@ interface P {
     selectable?: boolean;
     view?: ViewType;
     groupByActions?: Array<any>;
+    revealGroup?: string;
     showSelectBanner?: boolean;
     selectBannerActions?: Record<string, any>;
     default_page_length?: number;
-    isCustomerPortal?: boolean;
     rowRoute?: Record<string, string>;
   };
 }
@@ -369,7 +376,6 @@ const defaultOptions = reactive({
   },
   groupByActions: [],
   default_page_length: 20,
-  isCustomerPortal: false,
   hideColumnSetting: true,
   rowRoute: {
     name: "",
@@ -398,7 +404,7 @@ const defaultOptions = reactive({
           ],
         });
       },
-      condition: () => !options.value.isCustomerPortal && isManager,
+      condition: () => isManager,
     },
   ],
 });
@@ -507,7 +513,6 @@ const defaultParams = reactive({
   view: options.value.view,
   columns: [],
   rows: [],
-  show_customer_portal_fields: options.value.isCustomerPortal,
   is_default: false,
 });
 
@@ -532,6 +537,12 @@ const list = createResource({
     columns.value = data.columns;
   },
 });
+
+// Until the first response lands there is nothing to call empty, so keep the skeleton up.
+const isLoadingRows = computed(
+  () =>
+    !list.data?.data?.length && (list.loading || (!list.fetched && !list.error))
+);
 
 const exposeFunctions = {
   list,
@@ -601,7 +612,7 @@ function getGroupedByRows(listRows, groupByField) {
       collapsed: false,
       rows: filteredRows,
       icon: h(SpriteIcon, {
-        name: "folder",
+        name: option.icon?.replace(/^lucide-/, "") || "folder",
         class: "h-4 w-4 flex-shrink-0 text-ink-gray-6",
       }),
     };
@@ -633,7 +644,6 @@ const filterableFields = createResource({
   params: {
     doctype: options.value.doctype,
     append_assign: true,
-    show_customer_portal_fields: defaultParams.show_customer_portal_fields,
   },
   transform: (data) => {
     data = data.map((field) => {
@@ -652,7 +662,6 @@ const sortableFields = createResource({
   auto: !options.value.hideViewControls,
   params: {
     doctype: options.value.doctype,
-    show_customer_portal_fields: defaultParams.show_customer_portal_fields,
   },
 });
 
@@ -661,7 +670,6 @@ const quickFilters = createResource({
   auto: !options.value.hideViewControls,
   params: {
     doctype: options.value.doctype,
-    show_customer_portal_fields: defaultParams.show_customer_portal_fields,
   },
   transform: (data) => {
     if (Boolean(data.length)) return;
@@ -741,20 +749,16 @@ function applyColumnFilter(key: string, operator: string, value: any) {
   applyFilters(conditions);
 }
 
-const showViewControls = computed(() => {
-  return (
-    !options.value.hideViewControls &&
-    filterableFields.data &&
-    sortableFields.data &&
-    quickFilters.data
-  );
-});
+const viewControlsReady = computed(() =>
+  Boolean(filterableFields.data && sortableFields.data && quickFilters.data)
+);
 
 const listViewData = reactive({
   list,
   filterableFields,
   quickFilters,
   sortableFields,
+  quickFilterTitles: computed(() => options.value?.quickFilterTitles || {}),
 });
 
 provide("listViewData", listViewData);
@@ -923,7 +927,7 @@ function handleViewUpdate() {
     name: (route.query.view as string) || "default",
     dt: options.value.doctype,
     route_name: route.name,
-    is_customer_portal: options.value.isCustomerPortal,
+    is_customer_portal: false,
   };
   const currentView = findView(route.query.view as string).value;
   if (currentView && currentView.public) {
